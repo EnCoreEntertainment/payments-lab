@@ -1,0 +1,959 @@
+payments-lab demo started at 2026-12-17T16:58:52Z
+API: http://localhost:18080  mock-webhook: http://localhost:19000  worker metrics: http://localhost:19091
+
+==============================================================================
+0. Recreate the stack from scratch (docker compose down -v; up -d --build)
+==============================================================================
+$ docker compose down -v --remove-orphans
+$ docker compose up -d --build
+  time="2026-12-17T16:58:53Z" level=warning msg="Docker Compose is configured to build using Bake, but buildx isn't installed"
+  #0 building with "default" instance using docker driver
+  
+  #1 [mock-webhook internal] load build definition from Dockerfile
+  #1 transferring dockerfile: 927B 0.0s done
+  #1 DONE 0.0s
+  
+  #2 [migrate internal] load build definition from Dockerfile
+  #2 transferring dockerfile: 927B 0.0s done
+  #2 DONE 0.0s
+  
+  #3 [migrate internal] load metadata for docker.io/library/golang:1.23-alpine
+  #3 DONE 0.1s
+  
+  #4 [migrate internal] load metadata for docker.io/library/alpine:3.20
+  #4 DONE 0.1s
+  
+  #5 [migrate internal] load .dockerignore
+  #5 transferring context: 94B 0.0s done
+  #5 DONE 0.0s
+  
+  #6 [mock-webhook internal] load .dockerignore
+  #6 transferring context: 94B 0.0s done
+  #6 DONE 0.0s
+  
+  #7 [migrate internal] load build context
+  #7 DONE 0.0s
+  
+  #8 [migrate stage-1 1/5] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  #8 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  #8 ...
+  
+  #9 [mock-webhook internal] load build context
+  #9 DONE 0.0s
+  
+  #8 [mock-webhook stage-1 1/5] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  #8 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.2s done
+  #8 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.2s done
+  #8 DONE 0.2s
+  
+  #10 [migrate build 1/6] FROM docker.io/library/golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f
+  #10 resolve docker.io/library/golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f 0.2s done
+  #10 DONE 0.2s
+  
+  #7 [migrate internal] load build context
+  #7 transferring context: 3.25kB 0.0s done
+  #7 DONE 0.1s
+  
+  #9 [mock-webhook internal] load build context
+  #9 transferring context: 3.25kB 0.1s done
+  #9 DONE 0.1s
+  
+  #11 [migrate build 6/6] RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=docker" -o /out/api ./cmd/api  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/recon ./cmd/recon  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mock-webhook ./cmd/mock-webhook
+  #11 CACHED
+  
+  #12 [migrate stage-1 4/5] COPY --from=build /out/api /out/worker /out/recon /out/migrate /out/mock-webhook /app/
+  #12 CACHED
+  
+  #13 [migrate stage-1 3/5] WORKDIR /app
+  #13 CACHED
+  
+  #14 [migrate build 4/6] RUN go mod download
+  #14 CACHED
+  
+  #15 [migrate stage-1 2/5] RUN addgroup -S app && adduser -S -G app -u 10001 app
+  #15 CACHED
+  
+  #16 [migrate build 2/6] WORKDIR /src
+  #16 CACHED
+  
+  #17 [migrate build 3/6] COPY go.mod go.sum ./
+  #17 CACHED
+  
+  #18 [migrate build 5/6] COPY . .
+  #18 CACHED
+  
+  #19 [migrate stage-1 5/5] COPY --from=build /src/testdata /app/testdata
+  #19 CACHED
+  
+  #20 [migrate] exporting to image
+  #20 exporting layers 0.0s done
+  #20 exporting manifest sha256:e28a4eee3796f0e539deebb1d37e27875c42bfa1448050751f3057966011290b 0.0s done
+  #20 exporting config sha256:62da090c7a63ed35183170af1b68efde9703603e19d7ff1a9abadf541d79869a 0.0s done
+  #20 exporting attestation manifest sha256:514517f671af6221995f5f65b0b375f21c50f4fa523f8045432575fe98d857c3 0.1s done
+  #20 exporting manifest list sha256:b3a15a9f8bb0c09f97a96341d2bb6b4b56ddda94a40b058219f50778b26f58fc
+  #20 exporting manifest list sha256:b3a15a9f8bb0c09f97a96341d2bb6b4b56ddda94a40b058219f50778b26f58fc 0.0s done
+  #20 naming to docker.io/library/payments-lab:local done
+  #20 unpacking to docker.io/library/payments-lab:local 0.0s done
+  #20 DONE 0.3s
+  
+  #21 [mock-webhook] exporting to image
+  #21 exporting layers 0.0s done
+  #21 exporting manifest sha256:344db9869526f5c87ad76fbbbc1a2b74ea79250e248153a50fafe6bac8a1ad03 0.0s done
+  #21 exporting config sha256:a3531c4c9233e6c5babb3a6affd0c4b70a38f74b535077354b1e2d1df723c90e 0.0s done
+  #21 exporting attestation manifest sha256:dc4b1a89025eb37aa1c6f91814a08b953f1dd88fbdc11b02cbe55708fc0feb75 0.1s done
+  #21 exporting manifest list sha256:08a26c360f03e2e460ee4ff37a7f631cb9e1257ad540ea5d324115f1fddc2143 0.0s done
+  #21 naming to docker.io/library/payments-lab:local done
+  #21 unpacking to docker.io/library/payments-lab:local 0.0s done
+  #21 DONE 0.4s
+  
+  #22 [migrate] resolving provenance for metadata file
+  #22 DONE 0.0s
+  
+  #23 [mock-webhook] resolving provenance for metadata file
+  #23 DONE 0.0s
+  
+  #24 [api internal] load build definition from Dockerfile
+  #24 transferring dockerfile: 927B 0.0s done
+  #24 DONE 0.0s
+  
+  #25 [worker internal] load build definition from Dockerfile
+  #25 transferring dockerfile: 927B done
+  #25 DONE 0.0s
+  
+  #3 [worker internal] load metadata for docker.io/library/golang:1.23-alpine
+  #3 DONE 0.2s
+  
+  #4 [worker internal] load metadata for docker.io/library/alpine:3.20
+  #4 DONE 0.2s
+  
+  #26 [worker internal] load .dockerignore
+  #26 transferring context: 94B 0.0s done
+  #26 DONE 0.0s
+  
+  #27 [api internal] load .dockerignore
+  #27 transferring context: 94B 0.0s done
+  #27 DONE 0.0s
+  
+  #28 [worker internal] load build context
+  #28 DONE 0.0s
+  
+  #29 [api internal] load build context
+  #29 DONE 0.0s
+  
+  #10 [api build 1/6] FROM docker.io/library/golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f
+  #10 resolve docker.io/library/golang:1.23-alpine@sha256:383395b794dffa5b53012a212365d40c8e37109a626ca30d6151c8348d380b5f 0.1s done
+  #10 DONE 0.3s
+  
+  #8 [api stage-1 1/5] FROM docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  #8 resolve docker.io/library/alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc 0.1s done
+  #8 DONE 0.3s
+  
+  #28 [worker internal] load build context
+  #28 transferring context: 3.25kB 0.0s done
+  #28 DONE 0.0s
+  
+  #29 [api internal] load build context
+  #29 transferring context: 3.25kB 0.0s done
+  #29 DONE 0.1s
+  
+  #16 [worker build 2/6] WORKDIR /src
+  #16 CACHED
+  
+  #30 [worker build 3/6] COPY go.mod go.sum ./
+  #30 CACHED
+  
+  #31 [worker build 4/6] RUN go mod download
+  #31 CACHED
+  
+  #32 [worker build 6/6] RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=docker" -o /out/api ./cmd/api  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/worker ./cmd/worker  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/recon ./cmd/recon  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/migrate ./cmd/migrate  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mock-webhook ./cmd/mock-webhook
+  #32 CACHED
+  
+  #15 [worker stage-1 2/5] RUN addgroup -S app && adduser -S -G app -u 10001 app
+  #15 CACHED
+  
+  #13 [worker stage-1 3/5] WORKDIR /app
+  #13 CACHED
+  
+  #33 [worker build 5/6] COPY . .
+  #33 CACHED
+  
+  #34 [worker stage-1 4/5] COPY --from=build /out/api /out/worker /out/recon /out/migrate /out/mock-webhook /app/
+  #34 CACHED
+  
+  #35 [worker stage-1 5/5] COPY --from=build /src/testdata /app/testdata
+  #35 CACHED
+  
+  #36 [worker] exporting to image
+  #36 exporting layers 0.0s done
+  #36 exporting manifest sha256:0d870ede1c257a6a7bc9698ce722bb6e585a4461efcd99e1d8beedcc784e228d 0.0s done
+  #36 exporting config sha256:cc6f56d63c40d8944cee644cc3600be83ed7a90bd845e049a706125800fb721c 0.0s done
+  #36 exporting attestation manifest sha256:61f0a390151ff5825c21b4aa364ba28ecd91f5db9abe5d2e0a57ba89303f9fa0
+  #36 exporting attestation manifest sha256:61f0a390151ff5825c21b4aa364ba28ecd91f5db9abe5d2e0a57ba89303f9fa0 0.1s done
+  #36 exporting manifest list sha256:dc2dbd0305ee3f33d0c8036d82988e7ff23769102e0b2b619f52da2bd24a3363 0.0s done
+  #36 naming to docker.io/library/payments-lab:local done
+  #36 unpacking to docker.io/library/payments-lab:local 0.0s done
+  #36 DONE 0.3s
+  
+  #37 [api] exporting to image
+  #37 exporting layers 0.0s done
+  #37 exporting manifest sha256:6ee1b5a80a321e1157983063d4393ec31e1d1691747071a857d7ad5393ec8a01 0.0s done
+  #37 exporting config sha256:c1769bf3486185a62d3295dab1b7baa2f6839d71f9dbab231e3d2c6aa12272f2 0.0s done
+  #37 exporting attestation manifest sha256:8e758feed887ba3a422f035de3ecc99622699b496ae2e47b25c7691e5a31a601 0.1s done
+  #37 exporting manifest list sha256:996fc1804b409a1cba76055660bddc27c0d2b53f95670150e472f361250d57fe 0.0s done
+  #37 naming to docker.io/library/payments-lab:local done
+  #37 unpacking to docker.io/library/payments-lab:local 0.1s done
+  #37 DONE 0.4s
+  
+  #38 [worker] resolving provenance for metadata file
+  #38 DONE 0.1s
+  
+  #39 [api] resolving provenance for metadata file
+  #39 DONE 0.0s
+   api  Built
+   migrate  Built
+   mock-webhook  Built
+   worker  Built
+   Network payments-lab_default  Creating
+   Network payments-lab_default  Created
+   Volume payments-lab_pgdata  Creating
+   Volume payments-lab_pgdata  Created
+   Container payments-lab-mock-webhook-1  Creating
+   Container payments-lab-postgres-1  Creating
+   Container payments-lab-rabbitmq-1  Creating
+   Container payments-lab-redis-1  Creating
+   Container payments-lab-mock-webhook-1  Created
+   Container payments-lab-redis-1  Created
+   Container payments-lab-rabbitmq-1  Created
+   Container payments-lab-postgres-1  Created
+   Container payments-lab-migrate-1  Creating
+   Container payments-lab-migrate-1  Created
+   Container payments-lab-api-1  Creating
+   Container payments-lab-worker-1  Creating
+   Container payments-lab-api-1  Created
+   Container payments-lab-worker-1  Created
+   Container payments-lab-redis-1  Starting
+   Container payments-lab-rabbitmq-1  Starting
+   Container payments-lab-mock-webhook-1  Starting
+   Container payments-lab-postgres-1  Starting
+   Container payments-lab-redis-1  Started
+   Container payments-lab-mock-webhook-1  Started
+   Container payments-lab-postgres-1  Started
+   Container payments-lab-postgres-1  Waiting
+   Container payments-lab-rabbitmq-1  Started
+   Container payments-lab-postgres-1  Healthy
+   Container payments-lab-migrate-1  Starting
+   Container payments-lab-migrate-1  Started
+   Container payments-lab-rabbitmq-1  Waiting
+   Container payments-lab-postgres-1  Waiting
+   Container payments-lab-postgres-1  Waiting
+   Container payments-lab-migrate-1  Waiting
+   Container payments-lab-rabbitmq-1  Waiting
+   Container payments-lab-mock-webhook-1  Waiting
+   Container payments-lab-migrate-1  Waiting
+   Container payments-lab-redis-1  Waiting
+   Container payments-lab-mock-webhook-1  Healthy
+   Container payments-lab-redis-1  Healthy
+   Container payments-lab-postgres-1  Healthy
+   Container payments-lab-postgres-1  Healthy
+   Container payments-lab-migrate-1  Exited
+   Container payments-lab-migrate-1  Exited
+   Container payments-lab-rabbitmq-1  Healthy
+   Container payments-lab-worker-1  Starting
+   Container payments-lab-rabbitmq-1  Healthy
+   Container payments-lab-api-1  Starting
+   Container payments-lab-worker-1  Started
+   Container payments-lab-api-1  Started
+Waiting for /healthz and /readyz (API), mock-webhook and worker...
+-> GET /healthz
+<- HTTP 200
+{
+  "status": "ok"
+}
+-> GET /readyz
+<- HTTP 200
+{
+  "status": "ready"
+}
+
+==============================================================================
+1. Create merchant, customer and their accounts
+==============================================================================
+-> POST /v1/accounts
+<- HTTP 201
+{
+  "id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "owner_type": "merchant",
+  "owner_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "kind": "standard",
+  "currency": "RUB",
+  "created_at": "2026-12-17T16:59:46.451635Z"
+}
+-> POST /v1/accounts
+<- HTTP 201
+{
+  "id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "owner_type": "customer",
+  "owner_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "kind": "standard",
+  "currency": "RUB",
+  "created_at": "2026-12-17T16:59:46.459879Z"
+}
+merchant account id: 39b38a09-d6d3-4df2-8b40-7e7c168169ec
+customer account id: ebbc044a-1039-4571-a614-3b4827117d91
+-> GET /v1/accounts/39b38a09-d6d3-4df2-8b40-7e7c168169ec
+<- HTTP 200
+{
+  "id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "owner_type": "merchant",
+  "owner_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "kind": "standard",
+  "currency": "RUB",
+  "created_at": "2026-12-17T16:59:46.451635Z",
+  "balance_minor": 0
+}
+merchant balance_minor: 0
+-> GET /v1/accounts/ebbc044a-1039-4571-a614-3b4827117d91
+<- HTTP 200
+{
+  "id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "owner_type": "customer",
+  "owner_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "kind": "standard",
+  "currency": "RUB",
+  "created_at": "2026-12-17T16:59:46.459879Z",
+  "balance_minor": 0
+}
+customer balance_minor: 0
+
+==============================================================================
+2. POST /v1/payments twice with the same Idempotency-Key -> one payment, identical response
+==============================================================================
+-> POST /v1/payments (Idempotency-Key: demo-pay-1) amount_minor=10000
+<- HTTP 201
+{
+  "id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+  "status": "authorized",
+  "currency": "RUB",
+  "metadata": {
+    "key": "demo-pay-1",
+    "source": "demo"
+  },
+  "fee_minor": 0,
+  "created_at": "2026-12-17T16:59:46.495832Z",
+  "updated_at": "2026-12-17T16:59:46.495832Z",
+  "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "description": "Demo payment for capture/refund/ledger",
+  "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "amount_minor": 10000,
+  "provider_ref": "pay_9f58e696fe15ee1b",
+  "captured_minor": 0,
+  "refunded_minor": 0
+}
+-> POST /v1/payments (Idempotency-Key: demo-pay-1) amount_minor=10000
+<- HTTP 201
+{
+  "id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+  "status": "authorized",
+  "currency": "RUB",
+  "metadata": {
+    "key": "demo-pay-1",
+    "source": "demo"
+  },
+  "fee_minor": 0,
+  "created_at": "2026-12-17T16:59:46.495832Z",
+  "updated_at": "2026-12-17T16:59:46.495832Z",
+  "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "description": "Demo payment for capture/refund/ledger",
+  "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "amount_minor": 10000,
+  "provider_ref": "pay_9f58e696fe15ee1b",
+  "captured_minor": 0,
+  "refunded_minor": 0
+}
+idempotent replay: same payment id 16e17f79-7e25-432d-8eb1-b762d73d2894, response bodies byte-identical: True
+
+==============================================================================
+3. 50 parallel identical POST /v1/payments -> one payment
+==============================================================================
+50 parallel requests: statuses=[201] (counts: 201=50), unique payment ids=1, unique response bodies=1
+parallel payment: id=d12d540b-13d2-4f4a-bde7-4b6526be7187 provider_ref=pay_f6121c4772cf37ec status=authorized
+
+==============================================================================
+4. Capture, partial refund 4000, attempt to refund 7000 more -> 409
+==============================================================================
+-> POST /v1/payments/16e17f79-7e25-432d-8eb1-b762d73d2894/capture
+<- HTTP 200
+{
+  "id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+  "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "amount_minor": 10000,
+  "currency": "RUB",
+  "status": "captured",
+  "captured_minor": 10000,
+  "refunded_minor": 0,
+  "fee_minor": 300,
+  "provider_ref": "pay_9f58e696fe15ee1b",
+  "description": "Demo payment for capture/refund/ledger",
+  "metadata": {
+    "key": "demo-pay-1",
+    "source": "demo"
+  },
+  "created_at": "2026-12-17T16:59:46.495832Z",
+  "updated_at": "2026-12-17T16:59:47.407182Z"
+}
+captured: status=captured amount_minor=10000 captured_minor=10000 fee_minor=300
+-> POST /v1/payments/16e17f79-7e25-432d-8eb1-b762d73d2894/refund (Idempotency-Key: demo-refund-partial-1)
+<- HTTP 201
+{
+  "refund": {
+    "id": "745f378e-c191-4bd0-b92e-cc3331d3ee1e",
+    "reason": "partial refund demo",
+    "status": "succeeded",
+    "currency": "RUB",
+    "created_at": "2026-12-17T16:59:47.525437Z",
+    "payment_id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+    "amount_minor": 4000,
+    "external_ref": "ref_75089cf3a8f4677b"
+  },
+  "payment": {
+    "id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+    "status": "partially_refunded",
+    "currency": "RUB",
+    "metadata": {
+      "key": "demo-pay-1",
+      "source": "demo"
+    },
+    "fee_minor": 300,
+    "created_at": "2026-12-17T16:59:46.495832Z",
+    "updated_at": "2026-12-17T16:59:47.525437Z",
+    "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+    "description": "Demo payment for capture/refund/ledger",
+    "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+    "amount_minor": 10000,
+    "provider_ref": "pay_9f58e696fe15ee1b",
+    "captured_minor": 10000,
+    "refunded_minor": 4000
+  }
+}
+partial refund: refunded_minor=4000 remaining=6000 external_ref=ref_75089cf3a8f4677b
+-> POST /v1/payments/16e17f79-7e25-432d-8eb1-b762d73d2894/refund (Idempotency-Key: demo-refund-too-much-1)
+<- HTTP 409
+{
+  "error": {
+    "code": "insufficient_funds",
+    "message": "insufficient funds: refund 7000 exceeds remaining 6000",
+    "request_id": "fd63ff65-5bf9-49e1-9dd2-b396be7faa7b"
+  }
+}
+refund 7000 rejected as expected: 409 insufficient_funds
+
+==============================================================================
+5. Payment ledger entries and trial balance
+==============================================================================
+-> GET /v1/payments/16e17f79-7e25-432d-8eb1-b762d73d2894/ledger
+<- HTTP 200
+{
+  "payment_id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+  "journals": [
+    {
+      "id": "8f658b8b-3f5a-4068-846e-b34a50bee3ea",
+      "payment_id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+      "kind": "capture",
+      "idempotency_key": "capture:16e17f79-7e25-432d-8eb1-b762d73d2894",
+      "created_at": "2026-12-17T16:59:47.407182Z",
+      "entries": [
+        {
+          "id": 1,
+          "journal_id": "8f658b8b-3f5a-4068-846e-b34a50bee3ea",
+          "account_id": "9160c693-85da-4e34-b78a-d04eee5788d1",
+          "account_code": "provider_clearing",
+          "direction": "debit",
+          "amount_minor": 10000,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.407182Z"
+        },
+        {
+          "id": 2,
+          "journal_id": "8f658b8b-3f5a-4068-846e-b34a50bee3ea",
+          "account_id": "b85dab64-883a-4ac5-8c7d-ecfe2c892bc4",
+          "account_code": "merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+          "direction": "credit",
+          "amount_minor": 10000,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.407182Z"
+        },
+        {
+          "id": 3,
+          "journal_id": "8f658b8b-3f5a-4068-846e-b34a50bee3ea",
+          "account_id": "b85dab64-883a-4ac5-8c7d-ecfe2c892bc4",
+          "account_code": "merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+          "direction": "debit",
+          "amount_minor": 300,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.407182Z"
+        },
+        {
+          "id": 4,
+          "journal_id": "8f658b8b-3f5a-4068-846e-b34a50bee3ea",
+          "account_id": "f3e616d1-734d-44d1-ad40-3cc010daba45",
+          "account_code": "fee_revenue",
+          "direction": "credit",
+          "amount_minor": 300,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.407182Z"
+        }
+      ]
+    },
+    {
+      "id": "1b8703e6-e123-4d56-ada2-a130e39eba63",
+      "payment_id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+      "kind": "refund",
+      "idempotency_key": "refund:745f378e-c191-4bd0-b92e-cc3331d3ee1e",
+      "created_at": "2026-12-17T16:59:47.525437Z",
+      "entries": [
+        {
+          "id": 5,
+          "journal_id": "1b8703e6-e123-4d56-ada2-a130e39eba63",
+          "account_id": "b85dab64-883a-4ac5-8c7d-ecfe2c892bc4",
+          "account_code": "merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+          "direction": "debit",
+          "amount_minor": 4000,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.525437Z"
+        },
+        {
+          "id": 6,
+          "journal_id": "1b8703e6-e123-4d56-ada2-a130e39eba63",
+          "account_id": "9160c693-85da-4e34-b78a-d04eee5788d1",
+          "account_code": "provider_clearing",
+          "direction": "credit",
+          "amount_minor": 4000,
+          "currency": "RUB",
+          "created_at": "2026-12-17T16:59:47.525437Z"
+        }
+      ]
+    }
+  ]
+}
+payment ledger journals: 2
+  journal kind=capture idempotency_key=capture:16e17f79-7e25-432d-8eb1-b762d73d2894 entries=4
+    debit     10000 RUB provider_clearing
+    credit    10000 RUB merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec
+    debit       300 RUB merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec
+    credit      300 RUB fee_revenue
+  journal kind=refund idempotency_key=refund:745f378e-c191-4bd0-b92e-cc3331d3ee1e entries=2
+    debit      4000 RUB merchant_payable:39b38a09-d6d3-4df2-8b40-7e7c168169ec
+    credit     4000 RUB provider_clearing
+-> GET /v1/ledger/trial-balance
+<- HTTP 200
+{
+  "total_debit_minor": 14300,
+  "total_credit_minor": 14300,
+  "difference_minor": 0,
+  "balanced": true,
+  "currencies": [
+    {
+      "currency": "RUB",
+      "debit_minor": 14300,
+      "credit_minor": 14300,
+      "difference_minor": 0
+    }
+  ]
+}
+trial balance: balanced=True total_debit_minor=14300 total_credit_minor=14300 difference_minor=0
+-> GET /v1/accounts/39b38a09-d6d3-4df2-8b40-7e7c168169ec
+<- HTTP 200
+{
+  "id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "owner_type": "merchant",
+  "owner_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "kind": "standard",
+  "currency": "RUB",
+  "created_at": "2026-12-17T16:59:46.451635Z",
+  "balance_minor": 5700
+}
+merchant balance after capture and partial refund: 5700 (10000 - 300 fee - 4000 refund)
+
+==============================================================================
+6. Reconciliation with testdata/statement.csv (deterministic fixtures from ТЗ §20.8)
+==============================================================================
+  recon-pay-matched: amount_minor=5000 provider_ref=pay_9bcc5562947e59f0 status=captured
+-> POST /v1/payments/046a19b8-6fa6-4e1f-bedb-811caa1fe6b2/refund (Idempotency-Key: recon-refund-1)
+<- HTTP 201
+{
+  "refund": {
+    "id": "3bcd5668-72a7-451a-9b9f-3d6db0147f7f",
+    "reason": "recon fixture",
+    "status": "succeeded",
+    "currency": "RUB",
+    "created_at": "2026-12-17T16:59:47.783613Z",
+    "payment_id": "046a19b8-6fa6-4e1f-bedb-811caa1fe6b2",
+    "amount_minor": 500,
+    "external_ref": "ref_ab583ea3ba9d602d"
+  },
+  "payment": {
+    "id": "046a19b8-6fa6-4e1f-bedb-811caa1fe6b2",
+    "status": "partially_refunded",
+    "currency": "RUB",
+    "metadata": {
+      "key": "recon-pay-refunded",
+      "source": "demo"
+    },
+    "fee_minor": 60,
+    "created_at": "2026-12-17T16:59:47.716737Z",
+    "updated_at": "2026-12-17T16:59:47.783613Z",
+    "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+    "description": "Reconciliation fixture recon-pay-refunded",
+    "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+    "amount_minor": 2000,
+    "provider_ref": "pay_a918a024847984d4",
+    "captured_minor": 2000,
+    "refunded_minor": 500
+  }
+}
+  recon-pay-refunded: amount_minor=2000 provider_ref=pay_a918a024847984d4 status=captured + refund 500 external_ref=ref_ab583ea3ba9d602d
+  recon-pay-missing-provider: amount_minor=2500 provider_ref=pay_053a180072298b66 status=captured
+  recon-pay-amount-mismatch: amount_minor=3000 provider_ref=pay_a822f0bfca94b3d8 status=captured
+  recon-pay-status-mismatch: amount_minor=4500 provider_ref=pay_0001b96096f17c02 status=captured
+  recon-pay-duplicate: amount_minor=1200 provider_ref=pay_40efeb0e65d746f7 status=captured
+-> POST /v1/reconciliations (multipart field=file testdata/statement.csv, period_from=2026-12-17, period_to=2026-12-17)
+<- HTTP 201
+{
+  "id": "2d4fb091-b317-42b8-933e-0fb0b6fa2d9c",
+  "period_from": "2026-12-17",
+  "period_to": "2026-12-17",
+  "statement_file": "statement.csv",
+  "file_hash": "25b2f488b1b0353ebe30c7bced7abafb249a9589b1d6008ab8099d0fc2c669fb",
+  "created_at": "2026-12-17T16:59:48.008783Z",
+  "summary": {
+    "amount_mismatch": 1,
+    "duplicate_in_statement": 1,
+    "matched": 4,
+    "missing_in_internal": 1,
+    "missing_in_provider": 3,
+    "status_mismatch": 1
+  },
+  "items_total": 11,
+  "examples": {
+    "amount_mismatch": [
+      {
+        "external_ref": "pay_a822f0bfca94b3d8",
+        "internal_id": "c7f4d524-68b0-4efc-a4bd-467de5726a10",
+        "classification": "amount_mismatch",
+        "amount_minor": 3100,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "row_index": 5,
+          "occurred_at": "2026-01-15T10:03:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "captured",
+          "statement_status": "succeeded",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 3000,
+          "statement_amount_minor": 3100
+        }
+      }
+    ],
+    "duplicate_in_statement": [
+      {
+        "external_ref": "pay_40efeb0e65d746f7",
+        "internal_id": null,
+        "classification": "duplicate_in_statement",
+        "amount_minor": 1200,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "status": "succeeded",
+          "row_index": 8,
+          "occurred_at": "2026-01-15T10:05:00Z",
+          "first_row_index": 7
+        }
+      }
+    ],
+    "matched": [
+      {
+        "external_ref": "pay_9bcc5562947e59f0",
+        "internal_id": "ec2c24a3-e23b-4ff8-ad19-283f5e51c9e9",
+        "classification": "matched",
+        "amount_minor": 5000,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "row_index": 2,
+          "occurred_at": "2026-01-15T10:00:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "captured",
+          "statement_status": "succeeded",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 5000,
+          "statement_amount_minor": 5000
+        }
+      },
+      {
+        "external_ref": "pay_a918a024847984d4",
+        "internal_id": "046a19b8-6fa6-4e1f-bedb-811caa1fe6b2",
+        "classification": "matched",
+        "amount_minor": 2000,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "row_index": 3,
+          "occurred_at": "2026-01-15T10:01:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "partially_refunded",
+          "statement_status": "succeeded",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 2000,
+          "statement_amount_minor": 2000
+        }
+      },
+      {
+        "external_ref": "ref_ab583ea3ba9d602d",
+        "internal_id": "3bcd5668-72a7-451a-9b9f-3d6db0147f7f",
+        "classification": "matched",
+        "amount_minor": 500,
+        "currency": "RUB",
+        "details": {
+          "type": "refund",
+          "row_index": 4,
+          "occurred_at": "2026-01-15T10:02:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "succeeded",
+          "statement_status": "succeeded",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 500,
+          "statement_amount_minor": 500
+        }
+      },
+      {
+        "external_ref": "pay_40efeb0e65d746f7",
+        "internal_id": "8e78510e-8d36-4bef-9f62-2cd41eaeb461",
+        "classification": "matched",
+        "amount_minor": 1200,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "row_index": 7,
+          "occurred_at": "2026-01-15T10:05:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "captured",
+          "statement_status": "succeeded",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 1200,
+          "statement_amount_minor": 1200
+        }
+      }
+    ],
+    "missing_in_internal": [
+      {
+        "external_ref": "pay_ext_unknown_001",
+        "internal_id": null,
+        "classification": "missing_in_internal",
+        "amount_minor": 999,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "reason": "payment_not_found",
+          "row_index": 9,
+          "occurred_at": "2026-01-15T10:06:00Z",
+          "statement_status": "succeeded",
+          "statement_currency": "RUB",
+          "statement_amount_minor": 999
+        }
+      }
+    ],
+    "missing_in_provider": [
+      {
+        "external_ref": "pay_9f58e696fe15ee1b",
+        "internal_id": "16e17f79-7e25-432d-8eb1-b762d73d2894",
+        "classification": "missing_in_provider",
+        "amount_minor": 10000,
+        "currency": "RUB",
+        "details": {
+          "kind": "payment",
+          "reason": "not_in_statement",
+          "status": "partially_refunded"
+        }
+      },
+      {
+        "external_ref": "pay_053a180072298b66",
+        "internal_id": "df35f739-ef27-495b-bc90-16b36b0e2cf7",
+        "classification": "missing_in_provider",
+        "amount_minor": 2500,
+        "currency": "RUB",
+        "details": {
+          "kind": "payment",
+          "reason": "not_in_statement",
+          "status": "captured"
+        }
+      },
+      {
+        "external_ref": "ref_75089cf3a8f4677b",
+        "internal_id": "745f378e-c191-4bd0-b92e-cc3331d3ee1e",
+        "classification": "missing_in_provider",
+        "amount_minor": 4000,
+        "currency": "RUB",
+        "details": {
+          "kind": "refund",
+          "reason": "not_in_statement",
+          "status": "succeeded"
+        }
+      }
+    ],
+    "status_mismatch": [
+      {
+        "external_ref": "pay_0001b96096f17c02",
+        "internal_id": "42f38f2c-f18f-47b5-8917-b0ea08ed2504",
+        "classification": "status_mismatch",
+        "amount_minor": 4500,
+        "currency": "RUB",
+        "details": {
+          "type": "payment",
+          "row_index": 6,
+          "occurred_at": "2026-01-15T10:04:00Z",
+          "expected_status": "succeeded",
+          "internal_status": "captured",
+          "statement_status": "failed",
+          "expected_currency": "RUB",
+          "statement_currency": "RUB",
+          "expected_amount_minor": 4500,
+          "statement_amount_minor": 4500
+        }
+      }
+    ]
+  }
+}
+reconciliation batch id: 2d4fb091-b317-42b8-933e-0fb0b6fa2d9c
+reconciliation summary:
+{
+  "amount_mismatch": 1,
+  "duplicate_in_statement": 1,
+  "matched": 4,
+  "missing_in_internal": 1,
+  "missing_in_provider": 3,
+  "status_mismatch": 1
+}
+items_total: 11
+examples by classification:
+  matched: count=4 examples=[pay_9bcc5562947e59f0, pay_a918a024847984d4, ref_ab583ea3ba9d602d, pay_40efeb0e65d746f7]
+  duplicate_in_statement: count=1 examples=[pay_40efeb0e65d746f7]
+  missing_in_internal: count=1 examples=[pay_ext_unknown_001]
+  missing_in_provider: count=3 examples=[pay_9f58e696fe15ee1b, pay_053a180072298b66, ref_75089cf3a8f4677b]
+  amount_mismatch: count=1 examples=[pay_a822f0bfca94b3d8]
+  status_mismatch: count=1 examples=[pay_0001b96096f17c02]
+
+==============================================================================
+7. Stop mock-webhook, create payment -> 5 consumer attempts -> DLQ; start mock and redrive -> delivered
+==============================================================================
+$ docker compose stop mock-webhook
+  Container payments-lab-mock-webhook-1  Stopping
+   Container payments-lab-mock-webhook-1  Stopped
+-> POST /v1/payments (Idempotency-Key: demo-dlq-pay-1) amount_minor=1500
+<- HTTP 201
+{
+  "id": "9bb297cb-a97b-4936-81cd-89f6259fd9ba",
+  "status": "authorized",
+  "currency": "RUB",
+  "metadata": {
+    "key": "demo-dlq-pay-1",
+    "source": "demo"
+  },
+  "fee_minor": 0,
+  "created_at": "2026-12-17T16:59:50.056446Z",
+  "updated_at": "2026-12-17T16:59:50.056446Z",
+  "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "description": "Demo payment for DLQ/redrive",
+  "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "amount_minor": 1500,
+  "provider_ref": "pay_5a9b998e06822644",
+  "captured_minor": 0,
+  "refunded_minor": 0
+}
+-> POST /v1/payments/9bb297cb-a97b-4936-81cd-89f6259fd9ba/capture
+<- HTTP 200
+{
+  "id": "9bb297cb-a97b-4936-81cd-89f6259fd9ba",
+  "merchant_id": "39b38a09-d6d3-4df2-8b40-7e7c168169ec",
+  "customer_id": "ebbc044a-1039-4571-a614-3b4827117d91",
+  "amount_minor": 1500,
+  "currency": "RUB",
+  "status": "captured",
+  "captured_minor": 1500,
+  "refunded_minor": 0,
+  "fee_minor": 45,
+  "provider_ref": "pay_5a9b998e06822644",
+  "description": "Demo payment for DLQ/redrive",
+  "metadata": {
+    "key": "demo-dlq-pay-1",
+    "source": "demo"
+  },
+  "created_at": "2026-12-17T16:59:50.056446Z",
+  "updated_at": "2026-12-17T16:59:50.08308Z"
+}
+created and captured payment 9bb297cb-a97b-4936-81cd-89f6259fd9ba while mock-webhook is stopped
+waiting for outbox relay + consumer retries (1s, 2s, 4s, 8s) to exhaust 5 attempts...
+DLQ item recorded after consumer retries:
+{
+  "event_id": "5675e460-0dbe-4c98-ac6d-97cab262bc9e",
+  "source": "consumer",
+  "event_type": "payment.captured",
+  "aggregate_id": "9bb297cb-a97b-4936-81cd-89f6259fd9ba",
+  "attempts": 5,
+  "last_error": "webhook request: Post \"http://mock-webhook:9000/hook\": dial tcp: lookup mock-webhook on 127.0.0.11:53: server misbehaving"
+}
+starting mock-webhook again and waiting for health...
+$ docker compose start mock-webhook
+  Container payments-lab-mock-webhook-1  Starting
+   Container payments-lab-mock-webhook-1  Started
+mock-webhook stats before redrive: deliveries_count=0 unique_effects=0
+-> POST /v1/dlq/5675e460-0dbe-4c98-ac6d-97cab262bc9e/redrive
+<- HTTP 200
+{
+  "event_id": "5675e460-0dbe-4c98-ac6d-97cab262bc9e",
+  "source": "consumer",
+  "status": "requeued"
+}
+waiting for redriven event to be delivered and accepted by mock-webhook...
+mock-webhook accepted:
+{
+  "event_id": "5675e460-0dbe-4c98-ac6d-97cab262bc9e",
+  "event_type": "payment.captured",
+  "received_at": "2026-12-17T17:00:08.940256697Z"
+}
+mock-webhook stats after redrive: deliveries_count=1 unique_effects=1 effects={"5675e460-0dbe-4c98-ac6d-97cab262bc9e": 1}
+-> GET /v1/dlq?limit=100&offset=0
+<- HTTP 200
+{
+  "items": [],
+  "total": 0,
+  "limit": 100,
+  "offset": 0
+}
+DLQ after redrive: total=0 items=0
+
+==============================================================================
+8. Metrics snapshot
+==============================================================================
+API /metrics (selected):
+dlq_size 0
+idempotent_replays_total 50
+outbox_attempts_total 0
+outbox_lag_seconds 0
+payments_total{status="authorized"} 9
+payments_total{status="captured"} 8
+payments_total{status="partially_refunded"} 2
+refunds_total 2
+
+worker /metrics (selected):
+dlq_size 0
+outbox_attempts_total 0
+outbox_lag_seconds 0
+
+DEMO COMPLETED SUCCESSFULLY

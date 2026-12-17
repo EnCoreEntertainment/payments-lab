@@ -1,0 +1,1066 @@
+openapi: 3.0.3
+info:
+  title: payments-lab API
+  version: 1.0.0
+  description: |
+    Reference payment core: payments, refunds, double-entry ledger,
+    transactional outbox, webhook consumer, DLQ and provider reconciliation.
+    All amounts are integer minor units. All authenticated routes require the
+    `X-Api-Key` header. `POST /v1/payments` and `POST /v1/payments/{id}/refund`
+    require an `Idempotency-Key` header.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:8080
+    description: Local docker compose stack
+tags:
+  - name: Service
+  - name: Accounts
+  - name: Payments
+  - name: Ledger
+  - name: Reconciliation
+  - name: DLQ
+security:
+  - ApiKeyAuth: []
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      tags: [Service]
+      summary: Liveness probe
+      security: []
+      responses:
+        '200':
+          description: Service process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /readyz:
+    get:
+      operationId: getReadyz
+      tags: [Service]
+      summary: Readiness probe (checks PostgreSQL only)
+      security: []
+      responses:
+        '200':
+          description: Database is reachable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Database is not available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /metrics:
+    get:
+      operationId: getMetrics
+      tags: [Service]
+      summary: Prometheus metrics
+      security: []
+      responses:
+        '200':
+          description: Prometheus text exposition format.
+          content:
+            text/plain:
+              schema:
+                type: string
+  /v1/accounts:
+    post:
+      operationId: createAccount
+      tags: [Accounts]
+      summary: Create a merchant or customer account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccountRequest'
+      responses:
+        '201':
+          description: Account created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/accounts/{id}:
+    get:
+      operationId: getAccount
+      tags: [Accounts]
+      summary: Get account with ledger balance
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: Account and its balance in minor units.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountWithBalance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Account not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/payments:
+    post:
+      operationId: createPayment
+      tags: [Payments]
+      summary: Authorize a payment (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: Payment authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Merchant or customer account not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Idempotency operation is still in progress (idempotency_in_progress).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Same Idempotency-Key reused with a different request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/payments/{id}:
+    get:
+      operationId: getPayment
+      tags: [Payments]
+      summary: Get payment by id
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/payments/{id}/capture:
+    post:
+      operationId: capturePayment
+      tags: [Payments]
+      summary: Capture an authorized payment (full capture, no Idempotency-Key)
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Payment captured.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Payment is not in authorized state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/payments/{id}/cancel:
+    post:
+      operationId: cancelPayment
+      tags: [Payments]
+      summary: Cancel an authorized payment
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Payment canceled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Payment is not in authorized state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/payments/{id}/refund:
+    post:
+      operationId: refundPayment
+      tags: [Payments]
+      summary: Create a full or partial refund (idempotent)
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '201':
+          description: Refund created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Invalid state transition, insufficient funds, or refund key reused after TTL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: Same Idempotency-Key reused with a different request body.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/payments/{id}/ledger:
+    get:
+      operationId: getPaymentLedger
+      tags: [Ledger]
+      summary: Get journal transactions of a payment
+      parameters:
+        - $ref: '#/components/parameters/PaymentId'
+      responses:
+        '200':
+          description: Journals with entries for the payment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentLedger'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Payment not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/ledger/trial-balance:
+    get:
+      operationId: getTrialBalance
+      tags: [Ledger]
+      summary: Trial balance across all ledger accounts
+      responses:
+        '200':
+          description: Debit and credit totals per currency.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrialBalance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/ledger/accounts/{id}/entries:
+    get:
+      operationId: getLedgerAccountEntries
+      tags: [Ledger]
+      summary: List ledger entries of a ledger account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Paginated ledger entries and account totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountEntries'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Ledger account not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/reconciliations:
+    post:
+      operationId: createReconciliation
+      tags: [Reconciliation]
+      summary: Reconcile a provider statement CSV (idempotent by file hash)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: CSV with columns external_ref,type,amount_minor,currency,occurred_at,status.
+                period_from:
+                  type: string
+                  format: date
+                  description: Period start (UTC date); defaults to today UTC.
+                period_to:
+                  type: string
+                  format: date
+                  description: Period end (UTC date); defaults to today UTC.
+      responses:
+        '200':
+          description: Same statement file already processed; existing batch returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconReport'
+        '201':
+          description: New reconciliation batch created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/reconciliations/{id}:
+    get:
+      operationId: getReconciliation
+      tags: [Reconciliation]
+      summary: Get reconciliation report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: examples_limit
+          in: query
+          description: Maximum number of examples per classification (1..50, default 5).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 5
+      responses:
+        '200':
+          description: Reconciliation report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Reconciliation batch not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/dlq:
+    get:
+      operationId: listDLQ
+      tags: [DLQ]
+      summary: List dead events from outbox and consumer DLQ
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Paginated union of dead outbox and consumer DLQ events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DLQList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /v1/dlq/{event_id}/redrive:
+    post:
+      operationId: redriveDLQ
+      tags: [DLQ]
+      summary: Redrive a dead outbox event or consumer DLQ event
+      parameters:
+        - name: event_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Event scheduled for redelivery.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedriveResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: DLQ event not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: RabbitMQ is unavailable; consumer DLQ row is kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  parameters:
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated key (1..255 characters), scoped by method and path.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+  responses:
+    BadRequest:
+      description: Validation error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Missing or invalid X-Api-Key.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimited:
+      description: Rate limit exceeded (Redis fixed window per API key).
+      headers:
+        Retry-After:
+          schema:
+            type: string
+            example: '1'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    InternalError:
+      description: Internal server error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, request_id]
+          properties:
+            code:
+              type: string
+              enum:
+                - validation_error
+                - unauthorized
+                - not_found
+                - account_not_found
+                - payment_not_found
+                - method_not_allowed
+                - invalid_state_transition
+                - insufficient_funds
+                - idempotency_in_progress
+                - idempotency_conflict
+                - idempotency_key_reused
+                - not_ready
+                - rate_limited
+                - broker_unavailable
+                - internal_error
+            message:
+              type: string
+            request_id:
+              type: string
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          example: ok
+    CreateAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [owner_type, currency]
+      properties:
+        owner_type:
+          type: string
+          enum: [merchant, customer]
+        owner_id:
+          type: string
+          maxLength: 255
+        kind:
+          type: string
+          maxLength: 64
+        currency:
+          type: string
+          enum: [RUB, USD, EUR]
+    Account:
+      type: object
+      required: [id, owner_type, owner_id, kind, currency, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_type:
+          type: string
+          enum: [merchant, customer]
+        owner_id:
+          type: string
+        kind:
+          type: string
+        currency:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    AccountWithBalance:
+      allOf:
+        - $ref: '#/components/schemas/Account'
+        - type: object
+          required: [balance_minor]
+          properties:
+            balance_minor:
+              type: integer
+              format: int64
+              description: Merchant payable (credit-debit) or customer receivable (debit-credit) ledger balance.
+    CreatePaymentRequest:
+      type: object
+      additionalProperties: false
+      required: [merchant_id, customer_id, amount_minor, currency]
+      properties:
+        merchant_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000000
+        currency:
+          type: string
+          enum: [RUB, USD, EUR]
+        description:
+          type: string
+          maxLength: 500
+        metadata:
+          type: object
+          description: Object with at most 50 keys, value <= 4096 bytes, total <= 16 KiB.
+          additionalProperties: true
+    Payment:
+      type: object
+      required:
+        - id
+        - merchant_id
+        - customer_id
+        - amount_minor
+        - currency
+        - status
+        - captured_minor
+        - refunded_minor
+        - fee_minor
+        - provider_ref
+        - description
+        - metadata
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        merchant_id:
+          type: string
+          format: uuid
+        customer_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [authorized, captured, partially_refunded, refunded, canceled, expired, failed]
+        captured_minor:
+          type: integer
+          format: int64
+        refunded_minor:
+          type: integer
+          format: int64
+        fee_minor:
+          type: integer
+          format: int64
+        provider_ref:
+          type: string
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RefundRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        amount_minor:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Omitted means refund the remaining captured amount.
+        reason:
+          type: string
+          maxLength: 500
+    Refund:
+      type: object
+      required: [id, payment_id, amount_minor, currency, status, external_ref, reason, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        amount_minor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        status:
+          type: string
+          enum: [succeeded]
+        external_ref:
+          type: string
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    RefundResult:
+      type: object
+      required: [payment, refund]
+      properties:
+        payment:
+          $ref: '#/components/schemas/Payment'
+        refund:
+          $ref: '#/components/schemas/Refund'
+    LedgerEntry:
+      type: object
+      required: [id, journal_id, account_id, account_code, direction, amount_minor, currency, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        journal_id:
+          type: string
+          format: uuid
+        account_id:
+          type: string
+          format: uuid
+        account_code:
+          type: string
+        direction:
+          type: string
+          enum: [debit, credit]
+        amount_minor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Journal:
+      type: object
+      required: [id, payment_id, kind, idempotency_key, created_at, entries]
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [capture, refund]
+        idempotency_key:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+    PaymentLedger:
+      type: object
+      required: [payment_id, journals]
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+        journals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Journal'
+    LedgerAccount:
+      type: object
+      required: [id, code, currency, type, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        currency:
+          type: string
+        type:
+          type: string
+          enum: [asset, liability, revenue, equity, expense]
+        created_at:
+          type: string
+          format: date-time
+    CurrencyBalance:
+      type: object
+      required: [currency, debit_minor, credit_minor, difference_minor]
+      properties:
+        currency:
+          type: string
+        debit_minor:
+          type: integer
+          format: int64
+        credit_minor:
+          type: integer
+          format: int64
+        difference_minor:
+          type: integer
+          format: int64
+    TrialBalance:
+      type: object
+      required: [total_debit_minor, total_credit_minor, difference_minor, balanced, currencies]
+      properties:
+        total_debit_minor:
+          type: integer
+          format: int64
+        total_credit_minor:
+          type: integer
+          format: int64
+        difference_minor:
+          type: integer
+          format: int64
+        balanced:
+          type: boolean
+        currencies:
+          type: array
+          items:
+            $ref: '#/components/schemas/CurrencyBalance'
+    AccountEntries:
+      type: object
+      required: [account, total_debit_minor, total_credit_minor, limit, offset, entries]
+      properties:
+        account:
+          $ref: '#/components/schemas/LedgerAccount'
+        total_debit_minor:
+          type: integer
+          format: int64
+        total_credit_minor:
+          type: integer
+          format: int64
+        limit:
+          type: integer
+        offset:
+          type: integer
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LedgerEntry'
+    ReconItem:
+      type: object
+      required: [external_ref, internal_id, classification, amount_minor, currency, details]
+      properties:
+        external_ref:
+          type: string
+          nullable: true
+        internal_id:
+          type: string
+          format: uuid
+          nullable: true
+        classification:
+          type: string
+          enum:
+            - matched
+            - amount_mismatch
+            - missing_in_internal
+            - missing_in_provider
+            - duplicate_in_statement
+            - status_mismatch
+        amount_minor:
+          type: integer
+          format: int64
+        currency:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    ReconReport:
+      type: object
+      required: [id, period_from, period_to, statement_file, file_hash, created_at, summary, items_total, examples]
+      properties:
+        id:
+          type: string
+          format: uuid
+        period_from:
+          type: string
+          format: date
+        period_to:
+          type: string
+          format: date
+        statement_file:
+          type: string
+        file_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        summary:
+          type: object
+          required:
+            - matched
+            - amount_mismatch
+            - missing_in_internal
+            - missing_in_provider
+            - duplicate_in_statement
+            - status_mismatch
+          properties:
+            matched:
+              type: integer
+            amount_mismatch:
+              type: integer
+            missing_in_internal:
+              type: integer
+            missing_in_provider:
+              type: integer
+            duplicate_in_statement:
+              type: integer
+            status_mismatch:
+              type: integer
+        items_total:
+          type: integer
+        examples:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/ReconItem'
+    DLQItem:
+      type: object
+      required: [event_id, source, event_type, aggregate_id, attempts, last_error, created_at, payload]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum: [outbox, consumer]
+        event_type:
+          type: string
+        aggregate_id:
+          type: string
+          format: uuid
+          nullable: true
+        attempts:
+          type: integer
+        last_error:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+    DLQList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DLQItem'
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+    RedriveResponse:
+      type: object
+      required: [event_id, source, status]
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum: [outbox, consumer]
+        status:
+          type: string
+          enum: [requeued]

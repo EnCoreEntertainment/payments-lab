@@ -1,0 +1,169 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: payments
+      POSTGRES_PASSWORD: payments
+      POSTGRES_DB: payments_lab
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U payments -d payments_lab"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    user: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: payments
+      RABBITMQ_DEFAULT_PASS: payments
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
+
+  migrate:
+    image: payments-lab:local
+    build: .
+    command: ["/app/migrate"]
+    environment:
+      DATABASE_URL: postgres://payments:payments@postgres:5432/payments_lab?sslmode=disable
+      RABBITMQ_URL: amqp://payments:payments@rabbitmq:5672/
+      MIGRATE_ON_START: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    image: payments-lab:local
+    build: .
+    command: ["/app/api"]
+    environment:
+      DATABASE_URL: postgres://payments:payments@postgres:5432/payments_lab?sslmode=disable
+      RABBITMQ_URL: amqp://payments:payments@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/0
+      API_KEYS: ${API_KEYS:-demo}
+      MAX_AMOUNT_MINOR: ${MAX_AMOUNT_MINOR:-100000000}
+      ALLOWED_CURRENCIES: ${ALLOWED_CURRENCIES:-RUB,USD,EUR}
+      FEE_BPS: ${FEE_BPS:-300}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-5}
+      PORT: "8080"
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://mock-webhook:9000/hook}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-demo-webhook-secret}
+      IDEMPOTENCY_TTL: ${IDEMPOTENCY_TTL:-24h}
+      RATE_LIMIT_RPS: ${RATE_LIMIT_RPS:-100}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MIGRATE_ON_START: "false"
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/readyz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  worker:
+    image: payments-lab:local
+    build: .
+    command: ["/app/worker"]
+    environment:
+      DATABASE_URL: postgres://payments:payments@postgres:5432/payments_lab?sslmode=disable
+      RABBITMQ_URL: amqp://payments:payments@rabbitmq:5672/
+      API_KEYS: ${API_KEYS:-demo}
+      OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-5}
+      CONSUMER_MAX_ATTEMPTS: ${CONSUMER_MAX_ATTEMPTS:-5}
+      RETRY_BASE_DELAY: ${RETRY_BASE_DELAY:-1s}
+      PAYMENT_TTL: ${PAYMENT_TTL:-15m}
+      IDEMPOTENCY_TTL: ${IDEMPOTENCY_TTL:-24h}
+      EXPIRY_INTERVAL: ${EXPIRY_INTERVAL:-5s}
+      OUTBOX_POLL_INTERVAL: ${OUTBOX_POLL_INTERVAL:-1s}
+      IDEMPOTENCY_CLEANUP_INTERVAL: ${IDEMPOTENCY_CLEANUP_INTERVAL:-10m}
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://mock-webhook:9000/hook}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-demo-webhook-secret}
+      WORKER_METRICS_PORT: "9091"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MIGRATE_ON_START: "false"
+    ports:
+      - "${WORKER_METRICS_PORT:-9091}:9091"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      mock-webhook:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9091/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  mock-webhook:
+    image: payments-lab:local
+    build: .
+    command: ["/app/mock-webhook"]
+    environment:
+      PORT: "9000"
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-demo-webhook-secret}
+      FAIL_FIRST_N: ${FAIL_FIRST_N:-0}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "${MOCK_WEBHOOK_PORT:-9000}:9000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9000/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  recon:
+    profiles: ["tools"]
+    image: payments-lab:local
+    build: .
+    command: ["/app/recon"]
+    environment:
+      DATABASE_URL: postgres://payments:payments@postgres:5432/payments_lab?sslmode=disable
+      RABBITMQ_URL: amqp://payments:payments@rabbitmq:5672/
+      MIGRATE_ON_START: "false"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

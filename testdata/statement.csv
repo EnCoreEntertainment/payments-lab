@@ -1,0 +1,9 @@
+external_ref,type,amount_minor,currency,occurred_at,status
+pay_9bcc5562947e59f0,payment,5000,RUB,2026-01-15T10:00:00Z,succeeded
+pay_a918a024847984d4,payment,2000,RUB,2026-01-15T10:01:00Z,succeeded
+ref_ab583ea3ba9d602d,refund,500,RUB,2026-01-15T10:02:00Z,succeeded
+pay_a822f0bfca94b3d8,payment,3100,RUB,2026-01-15T10:03:00Z,succeeded
+pay_0001b96096f17c02,payment,4500,RUB,2026-01-15T10:04:00Z,failed
+pay_40efeb0e65d746f7,payment,1200,RUB,2026-01-15T10:05:00Z,succeeded
+pay_40efeb0e65d746f7,payment,1200,RUB,2026-01-15T10:05:00Z,succeeded
+pay_ext_unknown_001,payment,999,RUB,2026-01-15T10:06:00Z,succeeded
